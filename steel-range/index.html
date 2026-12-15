@@ -2381,7 +2381,7 @@ function syStatus(){var el=document.getElementById('syncst');if(!el)return;if(!S
  else if(SY.state=='ok')h='☁ सिंक हुआ'+(SY.msg?' · '+SY.msg:'');else h='';
  if(SY.localOnly&&SY.state=='ok'&&!n)h+=' · <a href="#" onclick="syOffer(true);return false">⬆ इस browser के '+SY.localOnly+' भाव Sheet में भेजें</a>';
  el.innerHTML=h;}
-function syPinAsk(){SY.pinAsked=true;var p=prompt('भाव सब devices (PC, laptop, फ़ोन) पर save करने के लिए 4 अंक का PIN डालें।\nहर device पर बस एक बार पूछा जाएगा:');if(p===null)return false;p=String(p).replace(/\D/g,'');if(p.length!=4){alert('PIN 4 अंक का है');return false;}syLS(SY_PIN,p);SY.state='';syPush();return true;}
+function syPinAsk(){SY.pinAsked=true;var p=prompt('भाव सब devices (PC, laptop, फ़ोन) पर save करने के लिए अपना PIN डालें (कम से कम 6 अक्षर)।\nहर device पर बस एक बार पूछा जाएगा:');if(p===null)return false;p=String(p).trim();if(p.length<6){alert('PIN कम से कम 6 अक्षर का है');return false;}syLS(SY_PIN,p);SY.state='';syPush();return true;}
 function syRetry(ms){clearTimeout(SY.timer);SY.timer=setTimeout(function(){if(syQ().length)syPush();else syPull();},ms||60000);}
 function syFetch(opt){return fetch(SYNC_URL+(opt?'':(SYNC_URL.indexOf('?')<0?'?':'&')+'a=list&t='+Date.now()),opt||{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
 function syDone(j){SY.srv=j.rows||[];syLS(SY_LAST,syNow());var ch=syApply(SY.srv);SY.state='ok';SY.msg=(syLS(SY_LAST)||'').slice(11,16);SY.localOnly=syLocalOnly().length;return ch;}
