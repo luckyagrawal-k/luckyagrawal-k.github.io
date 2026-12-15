@@ -1947,10 +1947,36 @@ function khFwdWF(id,r){var key='f|'+id+'|'+r.length;if(KH_CACHE[key])return KH_C
  return KH_CACHE[key]=out;}
 function khErr(L){if(!L.length)return null;var ae=L.map(function(o){return Math.abs(o.p0*(1+o.pred/100)-o.p1);}),ape=L.map(function(o){return Math.abs(o.p0*(1+o.pred/100)-o.p1)/o.p1*100;}),nv=L.map(function(o){return Math.abs(o.p0-o.p1);});
  return {mae:saMean(ae),mape:saMean(ape),naive:saMean(nv),n:L.length,hit:L.filter(function(o){return o.act!==0&&o.pred!==0;}).length?L.filter(function(o){return o.act!==0&&o.pred!==0&&(o.act>0)===(o.pred>0);}).length/L.filter(function(o){return o.act!==0&&o.pred!==0;}).length*100:null};}
+// ===KH-SCOREBOX-START=== 15-Dec-2026: daily "🔔 Score Alert" box at the top of ✅ खरीद फ़ैसला. Same scores as the top banner (pvBuild → pvVol pctl, rounded). Always shown.
+var KH_SC=[['kamdhenu','Kamdhenu basic'],['billet_raipur','रायपुर Billet'],['pdri_raipur','रायपुर PDRI']],KH_SC_MAX=50,KH_SC_LAST={};
+function khScLast(L,d){var v0=pvVol(L,d);if(!v0||!v0.last)return null;var ds=[],seen={};(L||[]).forEach(function(x){if(x&&x.date&&x.date<=v0.last&&!seen[x.date]){seen[x.date]=1;ds.push(x.date);}});ds.sort();
+ var key=ds.length+'|'+ds[ds.length-1]+'|'+(L?L.length:0)+'|'+d;if(key in KH_SC_LAST)return KH_SC_LAST[key];
+ var res={date:null,checked:0};for(var i=ds.length-1;i>=0&&res.checked<400;i--){var v=pvVol(L,ds[i]);res.checked++;if(v&&v.lvl&&isFinite(v.pctl)&&Math.round(v.pctl)<=KH_SC_MAX){res.date=ds[i];break;}}
+ return KH_SC_LAST[key]=res;}
+function khScoreBox(){try{
+ var B=pvBuild(),M={};(B.items||[]).forEach(function(o){M[o.id]=o;});var V=null;try{V=msSeries(B.asof)._V;}catch(e){}
+ var rows=KH_SC.map(function(it){var o=M[it[0]],v=o&&o.vol,ok=!!(v&&v.lvl&&isFinite(v.pctl)),sc=ok?Math.round(v.pctl):null;
+  var dt=(v&&v.last)||(o&&o.asof)||'';var last=null;try{if(V&&ok)last=khScLast(V[it[0]],B.asof);}catch(e){}
+  return {id:it[0],name:it[1],score:sc,low:ok&&sc<=KH_SC_MAX,date:dt,last:last};});
+ var any=rows.some(function(r){return r.low;});
+ var h='<div id="khscorebox" style="border:2px solid '+(any?'#2a9d4b':'#b8c2d1')+';border-radius:10px;padding:8px 10px;margin:8px 0;background:'+(any?'#e8f7ec':'#f7f8fa')+'">'+
+  '<div style="font-size:18px;font-weight:800;color:#1f3b63">🔔 Score Alert</div>'+
+  '<div style="font-size:12px;color:#444;margin-bottom:4px">उतार-चढ़ाव score: कम 33 से नीचे · मध्यम 33–66 · ज़्यादा 66 से ऊपर। score 50 या नीचे हो तो alert।</div>';
+ rows.forEach(function(r){var band=r.score==null?'—':r.score<33?'कम':r.score<=66?'मध्यम':'ज़्यादा';
+  h+='<div class="khsc" data-sc="'+r.id+'" style="background:#fff;border:1px solid #e1e6ef;border-radius:8px;padding:7px 9px;margin:6px 0">'+
+   '<div style="font-size:16px;font-weight:700">'+r.name+'</div>'+
+   '<div style="font-size:15px">score: <b style="font-size:20px">'+(r.score==null?'—':r.score)+'</b>'+(r.score==null?'':' · '+band)+'</div>'+
+   '<div style="font-size:12px;color:#555">भाव की तारीख: '+(r.date?dmy(r.date):'नहीं मिली')+'</div>'+
+   (r.low?'<div class="khsc-st" style="font-size:19px;font-weight:800;color:#fff;background:#2a9d4b;border-radius:6px;padding:5px 8px;margin-top:4px">🔔 Alert: score 50 या नीचे</div>'
+        :'<div class="khsc-st" style="font-size:14px;color:#777;background:#eceff3;border-radius:6px;padding:4px 8px;margin-top:4px">'+(r.score==null?'score नहीं मिला':'अभी alert नहीं (50 से ऊपर)')+'</div>')+
+   (r.last?'<div style="font-size:12px;color:#444;margin-top:3px">आखिरी बार 50 या नीचे: <b>'+(r.last.date?dmy(r.last.date):'पिछले '+r.last.checked+' भाव-दिनों में नहीं')+'</b></div>':'')+
+   '</div>';});
+ return h+'</div>';}catch(e){return '';}}
+// ===KH-SCOREBOX-END===
 function khBuild(){var d=typeof pvAsof=='function'?pvAsof():fvAsof(),V=valCollect(d),I={};SA_ITEMS.forEach(function(t){I[t[0]]={id:t[0],name:t[1],r:saClean(V[t[0]],d)};});
  function px(it){var r=it.r;return r.length?saDisp(it.id,r[r.length-1].price,r[r.length-1].date):null;}
  function sec(t,body,open){return '<details'+(open||window.KH_OPEN_ALL?' open':'')+' style="margin:8px 0;border-top:1px solid #ddd;padding-top:6px"><summary style="font-size:15px">'+t+'</summary>'+body+'</details>';}
- var KEY=['kamdhenu','billet_raipur','pdri_raipur','billet_mandi'],h='<h3>✅ खरीद फ़ैसला</h3><div style="font-size:12px;color:#555">सबसे नया भाव (किसी भी माल का) '+dmy(d)+' — हर माल की अपनी तारीख साथ में · सिर्फ़ असली भाव। गणित से निकले संकेत, पक्की सलाह नहीं।</div>',b;
+ var KEY=['kamdhenu','billet_raipur','pdri_raipur','billet_mandi'],h='<h3>✅ खरीद फ़ैसला</h3><div style="font-size:12px;color:#555">सबसे नया भाव (किसी भी माल का) '+dmy(d)+' — हर माल की अपनी तारीख साथ में · सिर्फ़ असली भाव। गणित से निकले संकेत, पक्की सलाह नहीं।</div>'+khScoreBox(),b;
  // ---- 3 break-even wait days (top: most used) ----
  var rate=+khGet('rate',12),hand=+khGet('hand',0);b='<div class="row" style="font-size:13px"><label>ब्याज % सालाना '+khInp('rate',rate)+'</label><label>गोदाम/हैंडलिंग ₹/t/दिन '+khInp('hand',hand)+'</label></div>';
  [['kamdhenu','billet_raipur','pdri_raipur'],['billet_raipur','pdri_raipur','billet_mandi']].forEach(function(q){var it=I[q[0]],P=px(it);if(!P)return;var tr=RL.valTrend(it.r,d),f=tr.ok?RL.valForward(it.r,d,tr.type):null,R2=saReg(it,I[q[1]],I[q[2]],2),R3=saReg(it,I[q[1]],I[q[2]],3);
