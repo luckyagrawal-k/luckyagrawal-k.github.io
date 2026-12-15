@@ -1687,6 +1687,42 @@ function tsInfo(){var W=(typeof WA!=='undefined'&&WA)?WA:(window.WA_RATES||null)
  if(W&&W.entries)for(var i=0;i<W.entries.length;i++){var e=W.entries[i];if(e&&e.datetime&&(!last||e.datetime>last.datetime))last=e;}
  return {gen:gen,last:last,text:'🕒 आखिरी update: '+tsFmt(gen)+' (IST)'+(last?' · सबसे नया भाव: '+tsFmt(last.datetime,true)+' ('+(last.group||'')+')':'')};}
 function tsBar(){var el=document.getElementById('tsbar');if(!el)return;var I=tsInfo();el.textContent=I.text;}
+// ===VOL-BANNER-START=== top alert banner: shown when Kamdhenu basic / Raipur Billet / Raipur PDRI volatility score (pvBuild → pvVol pctl, rounded as in the Volatility tab) is ≤ 50. Never throws.
+(function(){try{
+var VB_ITEMS=[['kamdhenu','Kamdhenu basic'],['billet_raipur','रायपुर Billet'],['pdri_raipur','रायपुर PDRI']],VB_MAX=50,VB_KEY='steelRangeVolBannerDismiss';
+function vbEsc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function vbScores(){var B=pvBuild(),M={};(B.items||[]).forEach(function(o){M[o.id]=o;});
+ return VB_ITEMS.map(function(it){var o=M[it[0]],v=o&&o.vol,ok=!!(v&&v.lvl&&isFinite(v.pctl)),sc=ok?Math.round(v.pctl):null;
+  var dt=(v&&v.last)||(o&&o.asof)||B.asof||'';return {id:it[0],name:it[1],score:sc,low:ok&&sc<=VB_MAX,key:it[0]+'@'+dt};});}
+function vbDismissed(){try{var a=JSON.parse(localStorage.getItem(VB_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function vbCss(){if(document.getElementById('volbanner-css'))return;var s=document.createElement('style');s.id='volbanner-css';
+ s.textContent='#volbanner{margin:10px;border-radius:12px;padding:14px;background:#e8f7ec;border:3px solid #2a9d4b;font-family:inherit}'+
+  '#volbanner .vbh{margin:0 0 6px;font-size:22px;color:#155d27;font-weight:bold;line-height:1.3}#volbanner .vbl{font-size:15px}'+
+  '#volbanner .vbrow{background:#fff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:16px;display:flex;justify-content:space-between;gap:8px}'+
+  '#volbanner .vbg{color:#155d27;font-weight:bold;white-space:nowrap}#volbanner .vbo{color:#999;white-space:nowrap}'+
+  '#volbanner .vbtip{font-size:14px;margin-top:8px;color:#333;line-height:1.45}'+
+  '#volbanner .vbbtn{display:inline-block;margin-top:8px;background:#2a9d4b;color:#fff;padding:6px 12px;border:0;border-radius:6px;font-size:14px;cursor:pointer;font-family:inherit}';
+ document.head.appendChild(s);}
+function vbRemove(){var e=document.getElementById('volbanner');if(e&&e.parentNode)e.parentNode.removeChild(e);}
+function vbRender(){try{
+ var rows=vbScores(),lows=rows.filter(function(r){return r.low;});
+ if(!lows.length){vbRemove();return;}
+ var dis=vbDismissed();
+ if(!lows.some(function(r){return dis.indexOf(r.key)<0;})){vbRemove();return;}
+ vbCss();
+ var h='<div class="vbh">🔔 बाज़ार शांत हुआ</div><div class="vbl">उतार-चढ़ाव score 50 से नीचे आ गया:</div>';
+ rows.forEach(function(r){h+='<div class="vbrow" data-vb="'+r.id+'"><span>'+vbEsc(r.name)+'</span>'+(r.low?'<span class="vbg">'+r.score+' ✅</span>':'<span class="vbo">'+(r.score==null?'—':r.score)+' (अभी नहीं)</span>')+'</div>';});
+ h+='<div class="vbtip">💡 झटके कम हैं: quote 3–4 दिन रख सकते हैं, ज़रूरत हो तो सामान्य से ज़्यादा stock। दिशा के लिए Zone देखें।</div><button type="button" class="vbbtn" id="volbanner-hide">ठीक है, छुपाएँ</button>';
+ var el=document.getElementById('volbanner');
+ if(!el){el=document.createElement('div');el.id='volbanner';var hd=document.querySelector('header');
+  if(hd&&hd.parentNode)hd.parentNode.insertBefore(el,hd.nextSibling);else document.body.insertBefore(el,document.body.firstChild);}
+ el.innerHTML=h;
+ var b=document.getElementById('volbanner-hide');if(b)b.onclick=function(){try{var a=vbDismissed();vbScores().filter(function(r){return r.low;}).forEach(function(r){if(a.indexOf(r.key)<0)a.push(r.key);});if(a.length>60)a=a.slice(-60);try{localStorage.setItem(VB_KEY,JSON.stringify(a));}catch(e){}}catch(e){}vbRemove();};
+}catch(e){try{vbRemove();}catch(e2){}}}
+try{window.vbRender=vbRender;}catch(e){}
+// vbRender() is called at the very end of the page script (see build_v5.js), after data merge + first render.
+}catch(e){}})();
+// ===VOL-BANNER-END===
 
 // ===SA-UI-START=== v5 "🧠 Smart Analytics" tab — every number from real rows (BASE_HIST + DB + WhatsApp via valCollect); internet-filled/interpolated rows skipped; nothing invented.
 // Re-uses A/B cost (RL.fvCalc + dated inputs) and MSP.channel (₹2,500) read-only; never changes them. Inputs saved in localStorage 'steelRangeV5_sa'.
@@ -2265,6 +2301,6 @@ spInit();
 
 WAN=waMerge();
 var fd=document.getElementById('fd'),fp=document.getElementById('fp'),fh=document.getElementById('fh'),fl=document.getElementById('fl'),editnote=document.getElementById('editnote');
-resetForm();render();window.addEventListener('resize',render);
+resetForm();render();try{if(typeof vbRender=='function')vbRender();}catch(e){}window.addEventListener('resize',render);
 (function(){var cv=document.getElementById('ch');cv.addEventListener('mousemove',hover);cv.addEventListener('mouseleave',unhover);cv.addEventListener('touchstart',hover,{passive:true});cv.addEventListener('touchmove',hover,{passive:true});})();
 </script></body></html>
