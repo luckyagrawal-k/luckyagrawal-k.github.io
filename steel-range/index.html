@@ -2306,7 +2306,7 @@ spInit();
 
 // ===SYNC-UI-START=== (spliced by build_v5.js) मेरे भाव: आपके हाथ से डाले भाव Google Sheet ("मेरे भाव" tab) में, हर device पर एक जैसे.
 // Read: GET SYNC_URL (no PIN). Save: POST {pin,ops} (PIN asked once per device, kept in localStorage). localStorage DB stays the offline cache.
-var SYNC_URL="",SY_PIN='steelRangeV5_syncPin',SY_Q='steelRangeV5_syncQueue',SY_DEV='steelRangeV5_syncDevice',SY_UP='steelRangeV5_syncUploadAsked',SY_LAST='steelRangeV5_syncLast';
+var SYNC_URL="https://script.google.com/macros/s/AKfycbxRuzzyQhP4XDesShVmZA9oIpOUqI7KLYvqIx6gVz5Xx89gic39EHQpHHJ7UFLKTX0-Qw/exec",SY_PIN='steelRangeV5_syncPin',SY_Q='steelRangeV5_syncQueue',SY_DEV='steelRangeV5_syncDevice',SY_UP='steelRangeV5_syncUploadAsked',SY_LAST='steelRangeV5_syncLast';
 var SY={busy:false,state:'',msg:'',srv:null,timer:null,pinAsked:false,localOnly:0};
 function syLS(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
 function syQ(){try{var a=JSON.parse(syLS(SY_Q)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
