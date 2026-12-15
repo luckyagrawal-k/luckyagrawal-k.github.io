@@ -91,7 +91,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;fle
 <p><b>लंबी range:</b> 1/3/6 महीने (और chart में चुनी अवधि) का ऊँचा-नीचा भाव, और उस अवधि में जहाँ भाव सबसे ज़्यादा बार मुड़ा (±1% के cluster) वो मज़बूत Support/Resistance। ये बड़ी दिशा के लिए है; ऊपर की "छोटी अवधि सलाह" 5 दिन के pivot और हाल के swing से है।</p><p><b>किस range में ज़्यादा दिन:</b> भाव को ₹1,000 के हिस्सों में बाँटकर गिना कि हर हिस्से में कितने दिन रहा, लगातार औसत कितने दिन टिका, और कौन से हिस्से से जल्दी निकल गया।</p><p><b>बाज़ार का इशारा:</b> Trend = MA7>MA20, MA20>MA50, MA50 पिछले 10 दिन में बढ़ा, 20 दिन में भाव बढ़ा — 4 में से 3+ = ऊपर, 1 या कम = नीचे। Score 50 से शुरू: लंबी (6 महीने) support के पास (2% तक) +16, 5% तक +6, 10% से दूर −12; trend ऊपर +6 / नीचे −6; जल्दी निकलने वाली range −1.5 / टिकने वाली +1.5। 3M/6M range में जगह, RSI और Kamdhenu फ़र्क सिर्फ़ जानकारी के लिए दिखते हैं (score में वज़न 0)। ये वज़न हाथ से रखे गए हैं, जाँचे-परखे नहीं। 65+ = score ऊँचा; 55+ = ठीक-ठाक; 35 या कम = कमज़ोर। RSI(14) = 14 दिन की बढ़त ÷ गिरावट का पैमाना (0-100)।</p><p><b>Kamdhenu NXT:</b> जो भाव आप डालते हैं वही इस्तेमाल होता है (कोई adjustment नहीं)। Kamdhenu − PDRI और Kamdhenu − Billet का फ़र्क नीचे Spread में, उसी तारीख के भाव से। छोटा chart ऊपर चुनी अवधि (1M…All) के हिसाब से।</p><p><b>Spread:</b> TMT−Billet और Billet−Sponge का फ़र्क। कच्चा माल (sponge, billet) अक्सर TMT से पहले चलता है; spread बहुत कम हो तो TMT बढ़ने का दबाव, बहुत ज़्यादा हो तो TMT में नरमी आ सकती है।</p>
 <p class="disc">⚠ ये सब सिर्फ़ गणित पर आधारित अंदाज़ा है, गारंटी नहीं। सरकार, मांग, बारिश, कंपनी के फ़ैसले से भाव अचानक बदल सकते हैं। खरीद-बिक्री का फ़ैसला अपनी समझ से करें।</p></div></details>
 <script src="wa-rates/history_internet.js"></script>
-<script src="wa-rates/rates.js"></script>
+<script src="wa-rates/rates-index.js"></script>
+<script src="wa-rates/rates-2026-09.js"></script>
+<script src="wa-rates/rates-2026-10.js"></script>
+<script src="wa-rates/rates-2026-11.js"></script>
+<script src="wa-rates/rates-2026-12.js"></script>
+<script>WA_RATES_DONE();</script>
 <script>
 // ===RATELIB-START===
 // WA rates library: parse WhatsApp rate text -> entries, dedup, daily OHLC, app mapping, fair value, satta meter.
