@@ -69,7 +69,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;fle
 <div id="chkey"></div><div class="legend"><span><i style="background:#1f3b63"></i>भाव</span><span><i style="background:#e08a00"></i>MA7</span><span><i style="background:#2a9d4b"></i>MA20</span><span><i style="background:#8e44ad"></i>MA50</span><span><i style="background:#9bb5d8"></i>Band</span><span><i style="background:#1d7a38;height:3px"></i>लंबी Support (चुनी अवधि)</span><span><i style="background:#2a9d4b;height:1px"></i>छोटी Support (5 दिन, डैश)</span><span><i style="background:#b02a1e;height:3px"></i>लंबी Resistance</span><span><i style="background:#c0392b;height:1px"></i>छोटी Resistance</span></div></div>
 <div class="card"><h3>आज का भाव डालें (₹/टन)</h3><div class="row">
 <input type="date" id="fd"><input type="number" id="fp" placeholder="भाव (close)"><input type="number" id="fh" placeholder="High (वैकल्पिक)"><input type="number" id="fl" placeholder="Low (वैकल्पिक)">
-<button onclick="save()">Save</button><button class="g" onclick="resetForm()">Clear</button></div><small id="editnote"></small></div>
+<button onclick="save()">Save</button><button class="g" onclick="resetForm()">Clear</button></div><small id="editnote"></small><div id="syncst" style="font-size:12px;color:#555;margin-top:4px"></div></div>
 <div class="card" id="dwell"></div>
 <div class="card" id="cross"></div>
 <div class="card"><h3>सभी entries</h3><div style="max-height:300px;overflow:auto"><table id="tbl"></table></div></div>
@@ -1076,11 +1076,11 @@ function table(r){var h='<tr><th>तारीख</th><th>भाव</th><th>High<
  r.slice().reverse().forEach(function(x){if(x.base){baseN++;return;}var i=DB.data[cur].indexOf(x);h+='<tr><td>'+SR.esc(x.date)+(x.sample?' <span class="sample">SAMPLE</span>':'')+(x.wa?' 📲':'')+'</td><td>'+fmt(x.price)+'</td><td>'+(x.high?fmt(x.high):'')+'</td><td>'+(x.low?fmt(x.low):'')+'</td><td>'+(i<0?'':'<button onclick="edit('+i+')">✏</button> <button class="r" onclick="del('+i+')">🗑</button>')+'</td></tr>';});
  document.getElementById('tbl').innerHTML=(baseN?'<caption style="text-align:left;caption-side:top;padding:4px 0"><small>आधार इतिहास '+baseN+' दिन app में बना है (चार्ट और forward में जुड़ा; browser में save नहीं होता)। नीचे आपके और WhatsApp भाव हैं।</small></caption>':'')+h;}
 function save(){var z=SR.cleanRow({date:fd.value,price:fp.value,high:fh.value,low:fl.value});if(z.err){alert('ठीक करें: '+z.err);return;}
- var e=z.row,d=e.date,old=DB.data[cur],L=old.slice(); // v2: work on a copy; commit only at end
+ var e=z.row,d=e.date,old=DB.data[cur],L=old.slice(),oldRow=editIdx!=null?old[editIdx]:null; // v2: work on a copy; commit only at end
  if(editIdx!=null)L.splice(editIdx,1);var j=L.findIndex(function(x){return x.date==d;});
- if(j>=0){if(!confirm(d+' का भाव पहले से है। बदल दें?'))return;L.splice(j,1);}L.push(e);DB.data[cur]=L;if(!persist()){DB.data[cur]=old;return;}resetForm();render();}
+ if(j>=0){if(!confirm(d+' का भाव पहले से है। बदल दें?'))return;L.splice(j,1);}L.push(e);DB.data[cur]=L;if(!persist()){DB.data[cur]=old;return;}try{if(typeof syAfterSave=='function')syAfterSave(cur,e,oldRow,j>=0);}catch(x){}resetForm();render();}
 function edit(i){var x=DB.data[cur][i];editIdx=i;fd.value=x.date;fp.value=x.price;fh.value=x.high||'';fl.value=x.low||'';editnote.textContent='Edit हो रहा है: '+x.date;window.scrollTo(0,fd.getBoundingClientRect().top+scrollY-80);}
-function del(i){if(confirm('ये entry हटाएँ?')){DB.data[cur].splice(i,1);persist();render();}}
+function del(i){if(confirm('ये entry हटाएँ?')){var x=DB.data[cur][i];DB.data[cur].splice(i,1);persist();try{if(typeof syAfterDel=='function')syAfterDel(cur,x);}catch(e){}render();}}
 function resetForm(){editIdx=null;fd.value=today();fp.value=fh.value=fl.value='';editnote.textContent='';}
 function clearSample(){if(!confirm('सभी commodities से SAMPLE data हटाएँ?'))return;C.forEach(function(c){DB.data[c.id]=DB.data[c.id].filter(function(x){return !x.sample;});});persist();render();}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);}
@@ -2304,8 +2304,64 @@ function spInit(){spLoad();
    if(tip)tip.innerHTML='<b>'+dmy(best.d)+'</b>: फ़र्क '+spSC(best.s)+' · Kamdhenu ₹'+spN(best.k)+' − '+C.col+' ₹'+spN(best.o);}});}
 spInit();
 
+// ===SYNC-UI-START=== (spliced by build_v5.js) मेरे भाव: आपके हाथ से डाले भाव Google Sheet ("मेरे भाव" tab) में, हर device पर एक जैसे.
+// Read: GET SYNC_URL (no PIN). Save: POST {pin,ops} (PIN asked once per device, kept in localStorage). localStorage DB stays the offline cache.
+var SYNC_URL="",SY_PIN='steelRangeV5_syncPin',SY_Q='steelRangeV5_syncQueue',SY_DEV='steelRangeV5_syncDevice',SY_UP='steelRangeV5_syncUploadAsked',SY_LAST='steelRangeV5_syncLast';
+var SY={busy:false,state:'',msg:'',srv:null,timer:null,pinAsked:false,localOnly:0};
+function syLS(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;}
+function syQ(){try{var a=JSON.parse(syLS(SY_Q)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function sySetQ(a){syLS(SY_Q,JSON.stringify(a));}
+function syDev(){var d=syLS(SY_DEV);if(!d){var u=(typeof navigator!='undefined'&&navigator.userAgent)||'',k=/Android/i.test(u)?(/Mobile/i.test(u)?'Android phone':'Android'):/iPhone|iPad/.test(u)?'iPhone':/Windows/.test(u)?'Windows PC':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'device';d=k+'-'+Math.random().toString(36).slice(2,6);syLS(SY_DEV,d);}return d;}
+function syNow(){return new Date(Date.now()+5.5*3600e3).toISOString().slice(0,19)+'+05:30';}
+function syOp(item,r,action){return {item:item,date:r.date,price:action=='delete'?'':(r.price||''),high:action=='delete'?'':(r.high||''),low:action=='delete'?'':(r.low||''),action:action,saved_at:syNow(),device:syDev(),op_id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)};}
+function syAdd(ops){if(!SYNC_URL||!ops.length)return;var q=syQ();ops.forEach(function(o){q.push(o);});sySetQ(q);syPush();}
+// hooks from save()/del(): only rows typed by hand (not 📲 WhatsApp rows, not SAMPLE)
+function syAfterSave(id,row,oldRow,existed){var ops=[];if(oldRow&&!oldRow.wa&&!oldRow.sample&&oldRow.date!=row.date)ops.push(syOp(id,oldRow,'delete'));ops.push(syOp(id,row,(existed||(oldRow&&oldRow.date==row.date))?'edit':'add'));syAdd(ops);}
+function syAfterDel(id,row){if(row&&!row.wa&&!row.sample&&!row.base)syAdd([syOp(id,row,'delete')]);}
+// last action per item|date (saved_at, then sheet order)
+function syState(rows){var m={};(rows||[]).forEach(function(r){if(!r||!r.item||!r.date)return;var k=r.item+'|'+r.date,p=m[k];if(!p||String(r.saved_at||'')>=String(p.saved_at||''))m[k]=r;});return m;}
+function sySame(a,b){return a&&b&&+a.price==+b.price&&(+a.high||0)==(+b.high||0)&&(+a.low||0)==(+b.low||0);}
+function syApply(rows){var S=syState(rows),pend={},ch=0;syQ().forEach(function(o){pend[o.item+'|'+o.date]=1;});
+ for(var k in S){if(pend[k])continue;var r=S[k],L=DB.data[r.item];if(!L)continue;var j=-1;for(var i=0;i<L.length;i++)if(L[i].date==r.date){j=i;break;}
+  if(r.action=='delete'){if(j>=0&&!L[j].wa){L.splice(j,1);ch++;}continue;}
+  var z=SR.cleanRow({date:r.date,price:r.price,high:r.high,low:r.low});if(z.err)continue;if(j>=0&&!L[j].wa&&sySame(L[j],z.row))continue;if(j>=0)L.splice(j,1);L.push(z.row);ch++;}
+ if(ch){C.forEach(function(c){(DB.data[c.id]||[]).sort(function(a,b){return a.date<b.date?-1:1;});});persist();try{WAN+=waMerge();}catch(e){}render();}
+ return ch;}
+function syLocalOnly(){var S=SY.srv?syState(SY.srv):{},pend={},out=[];syQ().forEach(function(o){pend[o.item+'|'+o.date]=1;});
+ C.forEach(function(c){(DB.data[c.id]||[]).forEach(function(r){if(r.wa||r.sample||r.base)return;var k=c.id+'|'+r.date;if(S[k]||pend[k])return;out.push({id:c.id,row:r});});});return out;}
+function syOffer(ask){var L=syLocalOnly();SY.localOnly=L.length;if(!L.length){syLS(SY_UP,'1');return;}
+ if(!ask&&syLS(SY_UP))return;syLS(SY_UP,'1');var per={};L.forEach(function(x){per[x.id]=(per[x.id]||0)+1;});
+ var names=Object.keys(per).map(function(id){var c=C.filter(function(c){return c.id==id;})[0];return (c?c.n:id)+' '+per[id];}).join(', ');
+ if(!confirm('इस browser में आपके हाथ से डाले '+L.length+' भाव हैं जो Google Sheet ("मेरे भाव") में नहीं हैं:\n'+names+'\n\nइन्हें Sheet में भेज दें, ताकि PC, laptop और फ़ोन सब पर दिखें? (जो भाव Sheet में पहले से हैं, वो दोबारा नहीं जाएँगे)'))return syStatus();
+ syAdd(L.map(function(x){return syOp(x.id,x.row,'add');}));}
+function syStatus(){var el=document.getElementById('syncst');if(!el)return;if(!SYNC_URL){el.innerHTML='';return;}var n=syQ().length,h;
+ if(SY.state=='busy')h='⏳ सिंक हो रहा है…';
+ else if(SY.state=='pin')h='🔑 PIN चाहिए — '+n+' भाव अभी सिर्फ़ इस browser में <button class="g" style="padding:2px 8px;font-size:12px" onclick="syPinAsk()">PIN डालें</button>';
+ else if(SY.state=='locked')h='⛔ बहुत बार गलत PIN — 1 घंटे बाद फिर कोशिश होगी ('+n+' भाव बाकी)';
+ else if(n||SY.state=='off')h='⚠ ऑफ़लाइन – बाद में सिंक होगा'+(n?' ('+n+' भाव बाकी)':'');
+ else if(SY.state=='ok')h='☁ सिंक हुआ'+(SY.msg?' · '+SY.msg:'');else h='';
+ if(SY.localOnly&&SY.state=='ok'&&!n)h+=' · <a href="#" onclick="syOffer(true);return false">⬆ इस browser के '+SY.localOnly+' भाव Sheet में भेजें</a>';
+ el.innerHTML=h;}
+function syPinAsk(){SY.pinAsked=true;var p=prompt('भाव सब devices (PC, laptop, फ़ोन) पर save करने के लिए 4 अंक का PIN डालें।\nहर device पर बस एक बार पूछा जाएगा:');if(p===null)return false;p=String(p).replace(/\D/g,'');if(p.length!=4){alert('PIN 4 अंक का है');return false;}syLS(SY_PIN,p);SY.state='';syPush();return true;}
+function syRetry(ms){clearTimeout(SY.timer);SY.timer=setTimeout(function(){if(syQ().length)syPush();else syPull();},ms||60000);}
+function syFetch(opt){return fetch(SYNC_URL+(opt?'':(SYNC_URL.indexOf('?')<0?'?':'&')+'a=list&t='+Date.now()),opt||{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+function syDone(j){SY.srv=j.rows||[];syLS(SY_LAST,syNow());var ch=syApply(SY.srv);SY.state='ok';SY.msg=(syLS(SY_LAST)||'').slice(11,16);SY.localOnly=syLocalOnly().length;return ch;}
+function syPush(){if(!SYNC_URL||typeof fetch!='function')return;var q=syQ();if(!q.length){syStatus();return;}if(SY.busy)return syRetry(3000);
+ var pin=syLS(SY_PIN);if(!pin){SY.state='pin';syStatus();if(!SY.pinAsked)syPinAsk();return;}
+ var batch=q.slice(0,200);SY.busy=true;SY.state='busy';syStatus();
+ syFetch({method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:pin,ops:batch})}).then(function(j){SY.busy=false;
+  if(!j||!j.ok){if(j&&j.err=='pin'){syLS(SY_PIN,null);SY.state='pin';SY.pinAsked=false;syStatus();alert('PIN गलत है। भाव इस browser में save हैं, सही PIN डालने पर Sheet में चले जाएँगे।');syPinAsk();return;}
+   if(j&&j.err=='locked'){SY.state='locked';syStatus();return syRetry(3600e3);}SY.state='off';syStatus();return syRetry();}
+  var ids={};batch.forEach(function(o){ids[o.op_id]=1;});sySetQ(syQ().filter(function(o){return !ids[o.op_id];}));syDone(j);syStatus();if(syQ().length)syPush();
+ }).catch(function(){SY.busy=false;SY.state='off';syStatus();syRetry();});}
+function syPull(){if(!SYNC_URL||typeof fetch!='function')return;SY.state=SY.state||'busy';syStatus();
+ syFetch().then(function(j){if(!j||!j.ok)throw new Error('bad');syDone(j);syStatus();if(syQ().length)syPush();else syOffer(false);syStatus();})
+ .catch(function(){SY.state='off';syStatus();syRetry();});}
+function syInit(){if(!SYNC_URL)return;syStatus();syPull();try{window.addEventListener('online',function(){syPull();});document.addEventListener('visibilitychange',function(){if(!document.hidden&&syQ().length)syPush();});}catch(e){}}
+// ===SYNC-UI-END===
+
 WAN=waMerge();
 var fd=document.getElementById('fd'),fp=document.getElementById('fp'),fh=document.getElementById('fh'),fl=document.getElementById('fl'),editnote=document.getElementById('editnote');
-resetForm();render();try{if(typeof vbRender=='function')vbRender();}catch(e){}window.addEventListener('resize',render);
+resetForm();render();try{if(typeof vbRender=='function')vbRender();}catch(e){}try{if(typeof syInit=='function')syInit();}catch(e){}window.addEventListener('resize',render);
 (function(){var cv=document.getElementById('ch');cv.addEventListener('mousemove',hover);cv.addEventListener('mouseleave',unhover);cv.addEventListener('touchstart',hover,{passive:true});cv.addEventListener('touchmove',hover,{passive:true});})();
 </script></body></html>
