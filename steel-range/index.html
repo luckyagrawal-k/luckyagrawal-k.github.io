@@ -65,6 +65,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;fle
 <div class="card" id="reason"></div>
 <div class="card" id="advice" style="display:none"></div>
 <div class="card" id="status"></div>
+<div class="card" id="gbnote" style="display:none"></div>
 <div class="card" id="sig"></div>
 <div class="card" id="long"></div>
 <div class="card"><div class="row zoom" id="zoom"></div><div id="chw" style="position:relative"><canvas id="ch" style="touch-action:pan-y"></canvas><div id="vl" style="display:none;position:absolute;top:10px;bottom:22px;width:0;border-left:1px dashed #333;pointer-events:none"></div><div id="tip" style="display:none;position:absolute;top:12px;background:#fffffff0;border:1px solid #999;border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.5;pointer-events:none;box-shadow:0 2px 6px #0003;white-space:normal;max-width:60vw"></div></div>
@@ -74,6 +75,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;fle
 <button onclick="save()">Save</button><button class="g" onclick="resetForm()">Clear</button></div><small id="editnote"></small><div id="syncst" style="font-size:12px;color:#555;margin-top:4px"></div></div>
 <div class="card" id="dwell"></div>
 <div class="card" id="cross"></div>
+<div class="card" id="gbore" style="display:none"></div>
+<div class="card" id="gbpgap" style="display:none"></div>
 <div class="card"><h3>सभी entries</h3><div style="max-height:300px;overflow:auto"><table id="tbl"></table></div></div>
 <div class="card"><h3>Data / Backup</h3><div class="row">
 <button onclick="exportCSV()">CSV Export (यह commodity)</button><label><button onclick="this.nextElementSibling.click()">CSV Import</button><input type="file" accept=".csv" style="display:none" onchange="importCSV(this)"></label>
@@ -984,7 +987,7 @@ SR.DT=DT;
 if(typeof module!=='undefined')module.exports=SR;
 // ===LOGIC-END===
 
-var C=[{id:'billet_mandi',n:'Billet Mandi Govindgarh'},{id:'billet_raipur',n:'Billet Raipur'},{id:'ingot_raipur',n:'Ingot Raipur'},{id:'pdri_raipur',n:'Sponge PDRI Raipur'},{id:'kamdhenu',n:'Kamdhenu NXT basic'},{id:'tmt',n:'TMT (Basic)'},{id:'ore',n:'Iron Ore'}];
+var C=[{id:'billet_mandi',n:'Billet Mandi Govindgarh'},{id:'billet_raipur',n:'Billet Raipur'},{id:'ingot_raipur',n:'Ingot Raipur'},{id:'pdri_raipur',n:'Sponge PDRI Raipur'},{id:'kamdhenu',n:'Kamdhenu NXT basic'},{id:'tmt',n:'TMT (Basic)'},{id:'ore',n:'Iron Ore'},{id:'pellet_fe64',n:'Pellet Fe64 Raipur'}];
 var LOADWARN='',KEY='steelRangeV1',DB=load(),cur='ms',zoomD=90,editIdx=null,WAN=0;
 function sanitizeDB(x){var bad=0;C.forEach(function(c){var arr=Array.isArray(x.data[c.id])?x.data[c.id]:[],seen={},out=[];arr.forEach(function(r){var z=SR.cleanRow(r);if(z.err){bad++;return;}seen[z.row.date]=z.row;});
  Object.keys(seen).sort().forEach(function(k){out.push(seen[k]);});x.data[c.id]=out;});return bad;}
@@ -998,7 +1001,7 @@ function fmt(n){return n==null||isNaN(n)?'—':'₹'+Math.round(n).toLocaleStrin
 function today(){var t=new Date();t.setMinutes(t.getMinutes()-t.getTimezoneOffset());return t.toISOString().slice(0,10);}
 function tabs(){document.getElementById('tabs').innerHTML='<button class="'+(cur=='ms'?'on':'')+'" onclick="cur=\'ms\';render();scrollTo(0,0)">📋 मार्केट शीट / Market Sheet</button>'+C.map(function(c){return '<button class="'+(c.id==cur?'on':'')+'" onclick="cur=\''+c.id+'\';resetForm();render()">'+c.n+'</button>';}).join('')+'<button class="'+(cur=='fv'?'on':'')+'" onclick="cur=\'fv\';render();scrollTo(0,0)">⚖ लागत बनाम बाज़ार</button><button class="'+(cur=='val'?'on':'')+'" onclick="cur=\'val\';render();scrollTo(0,0)">📊 मूल्यांकन</button>'+[['pv','🎯 Probability + Volatility'],['prob','🎲 Probability (संभावना)'],['vol','🌊 Volatility (उतार-चढ़ाव)'],['sa','🧠 Smart Analytics'],['kh','✅ खरीद फ़ैसला'],['mk','📰 बाज़ार खबर'],['f7','📅 7 दिन का भाव'],['dl','🧮 Dealer हिसाब']].map(function(t){return '<button class="'+(cur==t[0]?'on':'')+'" onclick="cur=\''+t[0]+'\';render();scrollTo(0,0)">'+t[1]+'</button>';}).join('');
  document.getElementById('zoom').innerHTML=[['1M',30],['3M',90],['6M',180],['1Y',365],['All',0]].map(function(z){return '<button class="'+(zoomD==z[1]?'on':'')+'" onclick="zoomD='+z[1]+';render()">'+z[0]+'</button>';}).join('');}
-function render(){if(dlIsCom(cur))DLCOM=cur;tabs();tsBar();nwTop();if(dlMode())return;if(spMode())return;if(nwMode())return;if(khMode())return;if(saMode())return;if(pvMode())return;if(msMode())return;if(fvMode()||valMode())return;var r=rows(cur),a=SR.analyze(r),s=document.getElementById('status'),SG=SR.signal(r,sigOpt(cur)),SH=shortAdv(a,SG);
+function render(){try{C.forEach(function(c){if(!DB.data[c.id])DB.data[c.id]=[];});}catch(e){}if(dlIsCom(cur))DLCOM=cur;tabs();tsBar();nwTop();if(dlMode())return;if(spMode())return;if(nwMode())return;if(khMode())return;if(saMode())return;if(pvMode())return;if(msMode())return;if(fvMode()||valMode())return;var r=gbView(cur),a=SR.analyze(r),s=document.getElementById('status'),SG=SR.signal(r,sigOpt(cur)),SH=shortAdv(a,SG);
  document.getElementById('samplebar').style.display=r.some(function(x){return x.sample;})?'block':'none';
  var W=[];if(LOADWARN)W.push(LOADWARN);if(WAERR)W.push(WAERR);if(r.length&&!r.some(function(x){return !x.wa;}))W.push('इस browser/link में आपके हाथ से डाले भाव नहीं हैं, सिर्फ़ 📲 WhatsApp भाव हैं। पुरानी फ़ाइल वाले भाव लाने हों तो: पुरानी फ़ाइल खोलें → नीचे "Data / Backup" में "Backup (JSON)" दबाएँ → फिर यहाँ नीचे "📥 मेरा data जोड़ें" से वो फ़ाइल चुनें।');if(r.some(function(x){return x.wa;}))W.push('📲 = WhatsApp फ़ाइल से आया भाव ('+WAN+' दिन जुड़े; browser में save नहीं होता, फ़ाइल से हर बार आता है)');if(r.length){var age=Math.round((new Date(today())-new Date(r[r.length-1].date))/864e5);if(age>3)W.push('आखिरी भाव '+age+' दिन पुराना है — संकेत पुराने हो सकते हैं।');}
  if(r.length&&r.length<80)W.push('सिर्फ़ '+r.length+' entries — लंबे संकेत के लिए कम से कम 80 चाहिए।');
@@ -1014,7 +1017,7 @@ function render(){if(dlIsCom(cur))DLCOM=cur;tabs();tsBar();nwTop();if(dlMode())r
  '<div class="sug '+SH.code+'">'+SH.text+'</div>'+
  '<div style="font-size:13px;margin-top:6px">Pivot: S3 '+fmt(a.pv.S3)+' · S2 '+fmt(a.pv.S2)+' · S1 '+fmt(a.pv.S1)+' · <b>P '+fmt(a.pv.P)+'</b> · R1 '+fmt(a.pv.R1)+' · R2 '+fmt(a.pv.R2)+' · R3 '+fmt(a.pv.R3)+'<br>Swing स्तर: '+(a.swings.length?a.swings.slice().sort(function(x,y){return Math.abs(x.p-a.price)-Math.abs(y.p-a.price);}).slice(0,6).sort(function(x,y){return x.p-y.p;}).map(function(x){return fmt(x.p)+(x.n>1?'×'+x.n:'');}).join(', '):'—')+'</div>'+
  '<div class="disc">⚠ ये गणित से निकाला अंदाज़ा है, गारंटी नहीं। फ़ैसला अपनी समझ से करें।</div>';}
- adviceCard(a,SG);reasonCard(a,SG,r);dealerBind();dealerCalc();if(DLW){var we2=document.getElementById('warn');we2.style.display='block';we2.textContent+=' · '+DLW;}sigCard(r,SG);longCard(r);dwellCard(r);chart(r,a);table(r);cross();}
+ adviceCard(a,SG);reasonCard(a,SG,r);dealerBind();dealerCalc();if(DLW){var we2=document.getElementById('warn');we2.style.display='block';we2.textContent+=' · '+DLW;}sigCard(r,SG);longCard(r);dwellCard(r);chart(r,a);table(r);cross();try{gbAfterRender();}catch(e){}}
 
 function zName(z){return {30:'1M',90:'3M',180:'6M',365:'1Y',0:'All'}[z];}
 function longCard(r){var el=document.getElementById('long');var L=[[30,'1 महीना'],[90,'3 महीने'],[180,'6 महीने']].map(function(x){return [x[1],SR.longRange(r,x[0])];});
@@ -1070,7 +1073,7 @@ function hover(ev){if(!CH)return;var cv=document.getElementById('ch'),rc=cv.getB
  tp.innerHTML='<b>तारीख: '+dmy(CH.d[i].date)+'</b><br>भाव: <b>'+fmt(CH.d[i].c)+'</b><br><span style="color:#e08a00">MA7: '+fmt(CH.m7[i])+'</span><br><span style="color:#2a9d4b">MA20: '+fmt(CH.m20[i])+'</span><br><span style="color:#8e44ad">MA50: '+fmt(CH.m50[i])+'</span>';
  tp.style.display='block';var tw=tp.offsetWidth;var lf=px+12+tw>CH.W?px-12-tw:px+12;tp.style.left=Math.max(0,Math.min(lf,CH.W-tw))+'px';}
 function unhover(){document.getElementById('vl').style.display='none';document.getElementById('tip').style.display='none';}
-var OPEN={};function tog(b){OPEN[cur+b]=!OPEN[cur+b];dwellCard(rows(cur));}
+var OPEN={};function tog(b){OPEN[cur+b]=!OPEN[cur+b];dwellCard(gbView(cur));}
 
 var SPK={};
 function mini(id,sp){var cv=document.getElementById(id);if(!cv)return;var st=0;if(zoomD){var lim=new Date(sp[sp.length-1].date);lim.setDate(lim.getDate()-zoomD);var ls=lim.toISOString().slice(0,10);while(st<sp.length-2&&sp[st].date<ls)st++;}
@@ -1129,7 +1132,7 @@ function del(i){if(confirm('ये entry हटाएँ?')){var x=DB.data[cur][
 function resetForm(){editIdx=null;fd.value=today();fp.value=fh.value=fl.value='';editnote.textContent='';}
 function clearSample(){if(!confirm('सभी commodities से SAMPLE data हटाएँ?'))return;C.forEach(function(c){DB.data[c.id]=DB.data[c.id].filter(function(x){return !x.sample;});});persist();render();}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);}
-function exportCSV(){dl('steel-'+cur+'-'+today()+'.csv','date,price,high,low\n'+rows(cur).filter(function(x){return !x.sample;}).map(function(x){return [x.date,x.price,x.high||'',x.low||''].join(',');}).join('\n'),'text/csv');}
+function exportCSV(){dl('steel-'+cur+'-'+today()+'.csv','date,price,high,low\n'+gbView(cur).filter(function(x){return !x.sample;}).map(function(x){return [x.date,x.price,x.high||'',x.low||''].join(',');}).join('\n'),'text/csv');}
 function parseCSV(t){var good={},bad=[],dup=0;t.split(/\r?\n/).forEach(function(line,ix){if(!line.trim())return;var c=line.split(',');var d=(c[0]||'').trim();
  if(ix==0&&/date/i.test(d))return;var m=d.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);if(m)d=m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
  var z=SR.cleanRow({date:d,price:(c[1]||'').trim(),high:(c[2]||'').trim(),low:(c[3]||'').trim()});if(z.err){bad.push('लाइन '+(ix+1)+': '+z.err);return;}if(good[d])dup++;good[d]=z.row;});
@@ -2123,7 +2126,7 @@ function nwDayLbl(date){return date&&date>=nwToday()?'आज':'आखिरी �
 var NW_MSID={'Raipur Billet':'billet_raipur','Raipur Ingot':'ingot_raipur','Raipur Sponge PDRI':'pdri_raipur','Raipur HMS scrap (80:20)':'hms_raipur','Mandi Gobindgarh Billet':'billet_mandi','Kamdhenu NXT basic (opening)':'kamdhenu','Kamdhenu NXT 10–25mm basic (list − ₹6,000)':'kamdhenu','Kamdhenu NXT 6/8/32mm basic (list − ₹8,000)':'kamdhenu'};
 function nwTrust(n,a,id,date){var d=a?a.h/24:99,lv=(n>=250&&d<=2)?'ऊँचा':(n>=60&&d<=7)?'मध्यम':'कम';return {lv:lv,txt:'भरोसा: <b>'+lv+'</b> — '+n+' दिन का data, आखिरी भाव '+(date?nwWhenTag(id,date)+' ('+nwAgeTxt(a)+')':nwAgeTxt(a))};}
 function nwTrustFor(id,d){var L=saClean(nwV(d)[id],d);if(!L.length)return {lv:'कम',txt:'भरोसा: <b>कम</b> — भाव नहीं मिला'};return nwTrust(L.length,nwAge(id,L[L.length-1].date),id,L[L.length-1].date);}
-function nwTrustRows(id){var r=rows(id).filter(function(x){return x&&x.date&&isFinite(+x.price);});if(!r.length)return {lv:'कम',txt:'भरोसा: <b>कम</b> — भाव नहीं मिला'};return nwTrust(r.length,nwAge(id,r[r.length-1].date),id,r[r.length-1].date);}
+function nwTrustRows(id){var r=(typeof gbView=='function'?gbView(id):rows(id)).filter(function(x){return x&&x.date&&isFinite(+x.price);});if(!r.length)return {lv:'कम',txt:'भरोसा: <b>कम</b> — भाव नहीं मिला'};return nwTrust(r.length,nwAge(id,r[r.length-1].date),id,r[r.length-1].date);}
 // ---- 1-year level (0 = cheapest) ----
 function nwLevel(L){if(!L.length)return null;var p=L[L.length-1].price,cut=addDays(L[L.length-1].date,-365),w=L.filter(function(x){return x.date>=cut;});if(w.length<60)return null;var lo=0,eq=0;w.forEach(function(x){if(x.price<p)lo++;else if(x.price===p)eq++;});return {v:Math.round((lo+0.5*eq)/w.length*100),n:w.length};}
 // ---- सट्टा मीटर for the latest date (same code path as ⚖ tab) ----
@@ -2188,7 +2191,7 @@ function nwTop(){var el=document.getElementById('nwsig');if(!el)return;var S;try
   '<details class="nwhow"><summary>कैसे तय हुआ</summary><div>सिर्फ़ 3 बातें (पहले से चल रहे हिसाब से):<br>1) <b>लागत तुलना</b> (📊 मूल्यांकन): Kamdhenu basic बनाम TMT Jabalpur पहुँच लागत — B से नीचे = सस्ता, A + ₹1,800 से ऊपर = महँगा।<br>2) <b>1 साल में स्तर</b> (0 = सबसे सस्ता, 100 = सबसे महँगा)।<br>3) <b>सट्टा मीटर</b> (⚖ tab)।<br>🔴 <b>महँगा</b>: लागत से महँगा, या स्तर 80 या ऊपर, या सट्टा मीटर 50 या ऊपर।<br>🟢 <b>खरीदें</b>: सट्टा मीटर 25 से कम और (लागत से सस्ता और स्तर 60 से कम) या (स्तर 20 से कम और लागत से महँगा नहीं)।<br>🟡 <b>रुकें</b>: बाकी सब।<br>गणित का संकेत है, सलाह नहीं — फ़ैसला अपनी समझ से।</div></details></div>';}
 // ---- भरोसा strip under the tabs (every tab) ----
 function nwTrustBar(){var el=document.getElementById('nwtrust');if(!el)return;if(cur=='mk'||cur=='f7'){el.innerHTML='';return;}var d=pvAsof(),ids;
- if(['billet_mandi','billet_raipur','ingot_raipur','pdri_raipur','kamdhenu','tmt','ore'].indexOf(cur)>=0){var t=nwTrustRows(cur);el.innerHTML='<div class="nwtrust">इस tab का '+t.txt+'</div>';return;}
+ if(['billet_mandi','billet_raipur','ingot_raipur','pdri_raipur','kamdhenu','tmt','ore','pellet_fe64'].indexOf(cur)>=0){var t=nwTrustRows(cur);el.innerHTML='<div class="nwtrust">इस tab का '+t.txt+'</div>';return;}
  ids=cur=='fv'?['billet_raipur','pdri_raipur','kamdhenu']:['kamdhenu','billet_raipur','pdri_raipur','billet_mandi'];
  try{el.innerHTML='<details class="nwtrust"><summary>भरोसा (data कितना है, कितना ताज़ा): '+ids.map(function(id){return NW_NAMES[id]+' '+nwTrustFor(id,d).lv;}).join(' · ')+'</summary>'+ids.map(function(id){return '<div>'+NW_NAMES[id]+': '+nwTrustFor(id,d).txt+'</div>';}).join('')+'<div style="color:#666">ऊँचा = 250+ दिन का data और आखिरी भाव 2 दिन के अंदर · मध्यम = 60+ दिन और 7 दिन के अंदर · कम = इससे कम।</div></details>';}catch(e){el.innerHTML='';}}
 // ---- tabs 📰 / 📅 ----
@@ -2464,6 +2467,94 @@ function dlMode(){dlSetup();var on=cur=='dl',p=document.getElementById('dlpanel'
   var sel=document.getElementById('dlcomsel');if(sel)sel.onchange=function(){DLCOM=sel.value;dealerBind();dealerCalc();};
   dealerBind();dealerCalc();dlQty();}
  return on;}
+
+// ===TO-UI-START=== GB-36 (16-Dec-2026): TMT (Basic) + Iron Ore tabs filled, Pellet Fe64 Raipur tab, PDRI − pellet gap.
+// Display-only series: DB.data is NOT changed, so cross-spread, Smart Analytics, खरीद फ़ैसला, Dealer etc. behave as before.
+// Only source-written rates: confidence >= 0.6 (internet 0.5 rows stay out), carried copies skipped, no interpolation.
+var GB_IDS={tmt:1,ore:1,pellet_fe64:1};
+var GB_NOTE={
+ tmt:'Raipur TMT — VIRON का दोपहर का शहर-भाव (Raipur secondary TMT, 12mm)। MetaMarket "EXW Raipur" secondary भाव अलग स्रोत है और कुछ दिन VIRON से ₹1,000–1,300 अलग रहा, इसलिए नहीं जोड़ा। Brand-wise भाव (जैसे Sagar) नहीं लिए।',
+ ore:'Odisha Fe62 lumps, Guali खदान, EXM (खदान पर भाव, GST/भाड़ा अलग) — MetaMarket Steel RM। Guali न हो तो Daitari, वो भी न हो तो उस दिन के Odisha Fe62 lumps में से बीच वाला खदान-भाव (स्रोत में लिखा भाव ही)।',
+ pellet_fe64:'Raipur Fe64 Pellet, EXW (MetaMarket P854 + WhatsApp)। सिर्फ़ स्रोत में लिखे भाव; कोई अनुमानित/भरा हुआ भाव नहीं।'};
+var GB_MINES=[['guali','Guali'],['daitari','Daitari'],['banspani','Banspani'],['unchabali','Unchabali'],['gandhamardan','Gandhamardan'],['tiring_pahar','Tiring Pahar'],['jilling','Jilling'],['khandbandh','Khandbandh']];
+function gbOk(e){return e&&(e.kind||'rate')=='rate'&&!(e.confidence!=null&&e.confidence<0.6)&&!e.carried&&isFinite(+e.rate)&&+e.rate>0&&e.datetime;}
+function gbDay(e){return String(e.datetime).slice(0,10);}
+// daily close = last source post of that day
+function gbDaily(pred){var by={},E=(WA&&Array.isArray(WA.entries))?WA.entries:[];
+ E.forEach(function(e){if(!gbOk(e)||!pred(e))return;var d=gbDay(e),p=by[d];if(!p||String(e.datetime)>=String(p.datetime))by[d]={datetime:e.datetime,rate:+e.rate,market:e.market};});
+ return Object.keys(by).sort().map(function(d){return {date:d,price:by[d].rate,wa:true,src:by[d].market};});}
+function gbTmtWA(){return gbDaily(function(e){return e.commodity=='tmt'&&e.market=='raipur'&&e.grade=='12mm'&&(!e.basis||e.basis=='exw')&&(!e.unit||e.unit=='₹/t');});}
+function gbOreWA(){var E=(WA&&Array.isArray(WA.entries))?WA.entries:[],by={};
+ E.forEach(function(e){if(!gbOk(e)||e.commodity!='ore')return;if(!(e.grade=='lump_fe62'||!e.grade))return;if(e.basis&&e.basis!='exm')return;if(e.unit&&e.unit!='₹/t')return;
+  if(!GB_MINES.some(function(m){return m[0]==e.market;}))return;var d=gbDay(e);(by[d]=by[d]||{});var p=by[d][e.market];if(!p||String(e.datetime)>=String(p.datetime))by[d][e.market]={datetime:e.datetime,rate:+e.rate};});
+ return Object.keys(by).sort().map(function(d){var M=by[d],pick=null,src=null;
+  if(M.guali){pick=M.guali.rate;src='guali';}else if(M.daitari){pick=M.daitari.rate;src='daitari';}
+  else{var v=Object.keys(M).map(function(k){return M[k].rate;}).sort(function(a,b){return a-b;});if(!v.length)return null;pick=v[Math.floor((v.length-1)/2)];src='median';}
+  return {date:d,price:pick,wa:true,src:src,mines:M};}).filter(Boolean);}
+function gbPelletWA(){return gbDaily(function(e){return e.commodity=='pellet'&&e.market=='raipur'&&e.grade=='fe64';});}
+function gbWA(id){return id=='tmt'?gbTmtWA():id=='ore'?gbOreWA():id=='pellet_fe64'?gbPelletWA():[];}
+// user's own saved rows for this tab win on the same date (same rule as WhatsApp merge for other tabs)
+function gbRows(id){var W=gbWA(id),own=(DB.data[id]||[]).filter(function(r){return r&&!r.wa&&!r.sample;}),have={};
+ own.forEach(function(r){have[r.date]=1;});return W.filter(function(r){return !have[r.date];}).concat(own).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});}
+function gbIs(id){return !!GB_IDS[id];}
+function gbView(id){return gbIs(id)?gbRows(id):rows(id);}
+function gbFmt(n){return (n<0?'−':'')+'₹'+Math.abs(Math.round(n)).toLocaleString('en-IN');}
+function gbAfterRender(){
+ var n=document.getElementById('gbnote'),g=document.getElementById('gbpgap'),o=document.getElementById('gbore');
+ if(!n)return;var on=gbIs(cur)&&!/(ms|fv|val|pv|sa|kh|nw|sp|dl)mode/.test(document.body.className);
+ n.style.display=on?'block':'none';g.style.display=(on&&cur=='pellet_fe64')?'block':'none';o.style.display=(on&&cur=='ore')?'block':'none';
+ if(!on)return;
+ var r=gbRows(cur);
+ n.innerHTML='<small><b>इस tab का भाव:</b> '+GB_NOTE[cur]+(r.length?'<br>'+r.length+' दिन · '+dmy(r[0].date)+' से '+dmy(r[r.length-1].date)+' तक · आखिरी '+gbFmt(r[r.length-1].price)+' ('+dmy(r[r.length-1].date)+')':'')+'</small>';
+ if(cur=='ore')gbOreTable(o);
+ if(cur=='pellet_fe64')gbGap(g);
+}
+function gbOreTable(el){var R=gbOreWA();if(!R.length){el.innerHTML='';return;}
+ var last={};R.forEach(function(r){for(var m in r.mines){last[m]={date:r.date,rate:r.mines[m].rate};}});
+ var h='<h3>Odisha Fe62 lumps — खदान-वार (EXM)</h3><table class="fvt"><tr><th>खदान</th><th>आखिरी भाव</th><th>तारीख</th></tr>';
+ GB_MINES.forEach(function(m){var x=last[m[0]];h+='<tr><td>'+m[1]+(m[0]=='guali'?' <small>(मुख्य)</small>':'')+'</td><td>'+(x?gbFmt(x.rate):'—')+'</td><td>'+(x?dmy(x.date):'भाव नहीं मिला')+'</td></tr>';});
+ h+='</table><div style="overflow:auto;max-height:320px;margin-top:6px"><table class="fvt"><tr><th>तारीख</th>'+GB_MINES.map(function(m){return '<th>'+m[1]+'</th>';}).join('')+'</tr>';
+ R.slice().reverse().forEach(function(r){h+='<tr><td>'+dmy(r.date)+'</td>'+GB_MINES.map(function(m){return '<td>'+(r.mines[m[0]]?Math.round(r.mines[m[0]].rate).toLocaleString('en-IN'):'')+'</td>';}).join('')+'</tr>';});
+ el.innerHTML=h+'</table></div><small>खाली खाना = उस दिन उस खदान का भाव स्रोत में नहीं लिखा (भरा नहीं गया)।</small>';}
+// ---- PDRI − pellet gap: Raipur PDRI − 1.5 × Raipur Fe64 pellet (1.5 = pellet per ton sponge, approximation) ----
+var GB_F=1.5,GB_GAP_Z=365;
+function gbGapRows(){var P=rows('pdri_raipur').filter(function(x){return x&&!x.sample&&isFinite(+x.price);}),Q=gbRows('pellet_fe64'),pm={};
+ P.forEach(function(x){pm[x.date]=+x.price;});
+ return Q.filter(function(x){return pm[x.date]!=null;}).map(function(x){var c=GB_F*x.price;return {d:x.date,pdri:pm[x.date],pel:x.price,cost:c,s:pm[x.date]-c};});}
+function gbMedian(a){a=a.slice().sort(function(x,y){return x-y;});var n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null;}
+function gbPct(list,v){var lo=0,eq=0;list.forEach(function(x){if(x<v)lo++;else if(x===v)eq++;});return list.length?Math.round((lo+0.5*eq)/list.length*100):null;}
+function gbAddDays(d,k){var t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+k);return t.toISOString().slice(0,10);}
+function gbLineSvg(R,key,col,W,H,extra){var L=58,Rt=8,T=10,B=22,pw=W-L-Rt,ph=H-T-B;if(R.length<2)return '<small>chart के लिए कम से कम 2 दिन चाहिए</small>';
+ function T1(d){return Date.parse(d+'T00:00:00Z')/864e5;}
+ var t0=T1(R[0].d),t1=T1(R[R.length-1].d),dt=(t1-t0)||1,vals=[];R.forEach(function(r){vals.push(r[key]);});if(extra!=null)vals.push(extra);
+ var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),pad=(mx-mn)*0.08||10;mn-=pad;mx+=pad;
+ function X(d){return L+(T1(d)-t0)/dt*pw;}function Y(v){return T+(mx-v)/(mx-mn)*ph;}
+ var s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img">';
+ for(var q=0;q<=4;q++){var v=mn+(mx-mn)*q/4;s+='<line x1="'+L+'" x2="'+(W-Rt)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="#eee"/><text x="2" y="'+(Y(v)+4).toFixed(1)+'" font-size="11" fill="#333">'+Math.round(v).toLocaleString('en-IN')+'</text>';}
+ if(mn<0&&mx>0)s+='<line x1="'+L+'" x2="'+(W-Rt)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'" stroke="#999" stroke-dasharray="3,3"/>';
+ if(extra!=null)s+='<line x1="'+L+'" x2="'+(W-Rt)+'" y1="'+Y(extra).toFixed(1)+'" y2="'+Y(extra).toFixed(1)+'" stroke="#e08a00" stroke-dasharray="6,4"/>';
+ s+='<polyline fill="none" stroke="'+col+'" stroke-width="2" points="'+R.map(function(r){return X(r.d).toFixed(1)+','+Y(r[key]).toFixed(1);}).join(' ')+'"/>';
+ var lr=R[R.length-1];s+='<circle cx="'+X(lr.d).toFixed(1)+'" cy="'+Y(lr[key]).toFixed(1)+'" r="4" fill="'+col+'" stroke="#fff"/>';
+ s+='<text x="'+L+'" y="'+(H-6)+'" font-size="11" fill="#333">'+dmy(R[0].d)+'</text><text x="'+(W-Rt)+'" y="'+(H-6)+'" font-size="11" fill="#333" text-anchor="end">'+dmy(lr.d)+'</text></svg>';
+ return s;}
+function gbGap(el){var A=gbGapRows();if(!A.length){el.innerHTML='<h3>PDRI − pellet फ़र्क</h3><small>एक ही तारीख के PDRI और pellet भाव नहीं मिले।</small>';return;}
+ var last=A[A.length-1],from=gbAddDays(last.d,-364),Wk=A.filter(function(r){return r.d>=from;}),wv=Wk.map(function(r){return r.s;}),med=gbMedian(wv),pct=gbPct(wv,last.s);
+ var allmed=gbMedian(A.map(function(r){return r.s;}));
+ var rng=GB_GAP_Z?A.filter(function(r){return r.d>=gbAddDays(last.d,-GB_GAP_Z+1);}):A;
+ var btn=function(z,t){return '<button class="'+(GB_GAP_Z==z?'on':'')+'" onclick="GB_GAP_Z='+z+';gbGap(document.getElementById(\'gbpgap\'))">'+t+'</button>';};
+ var h='<h3>⚖ PDRI − pellet फ़र्क (Raipur Sponge PDRI − 1.5 × Raipur Fe64 pellet)</h3>'+
+  '<small>1.5 = एक टन sponge बनाने में लगने वाला pellet (लगभग, अनुमान)। ये फ़र्क बताता है कि sponge अपने pellet-लागत के मुकाबले कितना महँगा है: फ़र्क बड़ा = sponge महँगा / pellet सस्ता।</small>'+
+  '<div class="grid" style="margin-top:6px">'+
+  '<div class="k"><small>अभी का फ़र्क ('+dmy(last.d)+')</small><b>'+gbFmt(last.s)+'</b><small>PDRI '+gbFmt(last.pdri)+' − 1.5 × pellet '+gbFmt(last.pel)+' (= '+gbFmt(last.cost)+')</small></div>'+
+  '<div class="k"><small>52 हफ़्ते में percentile</small><b>'+(pct==null?'—':pct)+'</b><small>'+Wk.length+' दिन ('+dmy(Wk[0].d)+' से), 0 = सबसे कम, 100 = सबसे ज़्यादा</small></div>'+
+  '<div class="k"><small>52 हफ़्ते का median फ़र्क</small><b>'+(med==null?'—':gbFmt(med))+'</b><small>अभी median से '+(med==null?'—':gbFmt(last.s-med)+(last.s>=med?' ऊपर':' नीचे'))+'</small></div>'+
+  '<div class="k"><small>पूरे इतिहास का median</small><b>'+(allmed==null?'—':gbFmt(allmed))+'</b><small>'+A.length+' दिन, '+dmy(A[0].d)+' से</small></div></div>'+
+  '<div class="row zoom" style="margin-top:6px">'+btn(90,'3M')+btn(180,'6M')+btn(365,'1Y')+btn(0,'All')+'</div>'+
+  gbLineSvg(rng,'s','#1f3b63',360,200,med)+
+  '<div class="legend"><span><i style="background:#1f3b63"></i>PDRI − 1.5 × pellet</span><span><i style="background:#e08a00"></i>52 हफ़्ते का median</span></div>'+
+  '<small>सिर्फ़ वो तारीखें जहाँ उसी दिन PDRI और pellet दोनों के भाव स्रोत में हैं।</small>';
+ el.innerHTML=h;}
+// ===TO-UI-END===
 
 WAN=waMerge();
 var fd=document.getElementById('fd'),fp=document.getElementById('fp'),fh=document.getElementById('fh'),fl=document.getElementById('fl'),editnote=document.getElementById('editnote');
