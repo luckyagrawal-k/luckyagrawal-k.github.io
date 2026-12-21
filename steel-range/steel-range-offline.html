@@ -1405,8 +1405,28 @@ function keyHTML(K){return '<table class="ckey">'+K.map(function(k){return '<tr>
 var WA=(typeof window!=='undefined'&&window.WA_RATES&&Array.isArray(window.WA_RATES.entries))?window.WA_RATES:null,WAD=[],WAERR='';
 function waPrep(){if(!WA)return;try{WAD=RL.daily(WA.entries,{win:(WA.settings&&WA.settings.dedup_minutes)||120});}catch(e){WAERR='WhatsApp data फ़ाइल पढ़ने में गलती: '+e.message;WAD=[];}}
 // WA daily closes fill dates that are NOT already stored (manual/imported rows always win). Not saved to browser storage.
-function waMerge(){waPrep();if(!WAD.length)return 0;var S=RL.appSeries(WAD,WA.settings),n=0;for(var id in S){if(!DB.data[id])continue;var have={};DB.data[id].forEach(function(r){have[r.date]=1;});
-  S[id].forEach(function(r){if(have[r.date])return;var z=SR.cleanRow(r);if(z.err)return;DB.data[id].push(z.row);n++;});DB.data[id].sort(function(a,b){return a.date<b.date?-1:1;});}return n;}
+// GB-40 (21-Dec-2026): Manual rate priority, same rule as the Google Sheet (build_series.py): if a day has a "Manual (Lucky)" entry
+// (Lucky's own rate, incl. मेरे भाव synced from the Sheet at 23:59), that manual rate is the day's close even when a WhatsApp post came later.
+// Only the in-memory daily closes are adjusted; the raw WhatsApp file is untouched. Returns {id:{date:close}}.
+function waManualDays(){var M={};if(!WA||!Array.isArray(WA.entries))return M;var man=WA.entries.filter(function(e){return e&&e.group=='Manual (Lucky)';});if(!man.length)return M;
+ var st=Object.assign({},RL.DEFAULT_SETTINGS,WA.settings||{}),win=(WA.settings&&WA.settings.dedup_minutes)||120,D;
+ try{D=RL.daily(man,{win:win});}catch(e){return M;}
+ D.forEach(function(o){var id=null,adj=0;
+  if(!o.grade&&!o.basis){if(o.commodity=='billet'&&o.market=='mandi_gobindgarh')id='billet_mandi';else if(o.commodity=='billet'&&o.market=='raipur')id='billet_raipur';
+   else if(o.commodity=='ingot'&&o.market=='raipur')id='ingot_raipur';else if(o.commodity=='pdri'&&o.market=='raipur')id='pdri_raipur';}
+  else if(o.commodity=='billet'&&o.market=='mandi_gobindgarh'&&o.grade=='ms_hourly'&&!o.basis)id='billet_mandi';
+  else if(o.commodity=='kamdhenu_nxt'&&st.kamdhenu_grades.indexOf(o.grade)>=0){id='kamdhenu';if(o.grade!='basic'&&o.date>=st.kamdhenu_adjust_from)adj=st.kamdhenu_adjust;}
+  if(!id)return;var m=M[id]=M[id]||{},p=o.close+adj,prev=m[o.date];
+  // same day, several manual grades: 10-25mm preferred (as appSeries); Mandi: ms_hourly preferred
+  if(prev&&id=='kamdhenu'&&prev.g=='10-25mm'&&o.grade!='10-25mm')return;if(prev&&id=='billet_mandi'&&prev.mh&&o.grade!='ms_hourly')return;
+  m[o.date]={p:p,g:o.grade||'',mh:o.grade=='ms_hourly'};});
+ return M;}
+// Rows Lucky typed himself in this browser (not 📲 WhatsApp, not SAMPLE) always win on the same date.
+function waMerge(){waPrep();if(!WAD.length)return 0;var S=RL.appSeries(WAD,WA.settings),n=0,MAN=waManualDays();for(var id in S){if(!DB.data[id])continue;var have={};DB.data[id].forEach(function(r){have[r.date]=1;});
+  S[id].forEach(function(r){if(have[r.date])return;var mm=MAN[id]&&MAN[id][r.date];if(mm&&mm.p!==r.price){r=Object.assign({},r,{price:mm.p,waman:true});delete r.high;delete r.low;}var z=SR.cleanRow(r);if(z.err)return;if(r.waman)z.row.waman=true;DB.data[id].push(z.row);n++;});
+  // a WhatsApp row already in memory for a manual day (e.g. after re-merge) -> manual value
+  if(MAN[id])DB.data[id].forEach(function(r){var mm=r&&r.wa&&MAN[id][r.date];if(mm&&r.price!==mm.p){r.price=mm.p;r.waman=true;delete r.high;delete r.low;}});
+  DB.data[id].sort(function(a,b){return a.date<b.date?-1:1;});}return n;}
 function stripWA(db,keep){var o=Object.assign({},db,{data:{}});for(var id in db.data)o.data[id]=(db.data[id]||[]).filter(function(r){return keep||!r.wa;}).map(function(r){if(!r.wa)return r;var c=Object.assign({},r);delete c.wa;return c;});return o;}
 var FKEY='steelRangeV1_fv',FV=loadFV(),INS=null,FVZ=180,FVST='billet';
 function fvBlank(){return {th:{sponge:RL.HEAT.sponge,billet:RL.HEAT.billet,tmt:RL.HEAT.tmt},mkt:{sponge:'',billet:'',tmt:'',kam:''},manual:[],asof:''};}
@@ -2763,6 +2783,92 @@ function gbGap(el){var A=gbGapRows();if(!A.length){el.innerHTML='<h3>PDRI − pe
   '<small>सिर्फ़ वो तारीखें जहाँ उसी दिन PDRI और pellet दोनों के भाव स्रोत में हैं।</small>';
  el.innerHTML=h;}
 // ===TO-UI-END===
+
+// ===GB40-UI-START=== GB-40 (21-Dec-2026): rules verified in the Google Sheet, brought into the app.
+//  (a) Holt linear 7-day range (Sheet tab "2 Forecast 7 दिन", method b) — shown in 📅 7 दिन का भाव under the app's own range.
+//  (b) Sheet's data-tested score with the Billet−Sponge spread weight (Sheet tab "1 Score Backtest", part A) — shown in ✅ खरीद फ़ैसला.
+//  (c) Manual rate priority lives in waMerge() (fv_ui.js).
+// Only real rows (saClean: no interpolated / internet rows). Nothing invented; "जाँच %" is the measured walk-forward hit rate.
+function gb40AddD(d,n){var x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);}
+function gb40R10(x){return Math.round(x/10)*10;}
+// ---- (a) Holt linear ----
+function gb40HoltFit(y){var best=null,A=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9],B=[0.01,0.05,0.1,0.2,0.3];
+ for(var ai=0;ai<A.length;ai++)for(var bi=0;bi<B.length;bi++){var a=A[ai],b=B[bi],L=y[0],T=y[1]-y[0],sse=0;
+  for(var t=1;t<y.length;t++){var f=L+T,e=y[t]-f;sse+=e*e;var Ln=a*y[t]+(1-a)*(L+T);T=b*(Ln-L)+(1-b)*T;L=Ln;}
+  if(!best||sse<best.sse)best={sse:sse,a:a,b:b,L:L,T:T};}
+ return best;}
+function gb40HoltFc(y,h){var s=gb40HoltFit(y);return {f:s.L+h*s.T,a:s.a,b:s.b};}
+var GB40_HC={};
+function gb40Holt(L){var n=L.length;if(n<70)return {few:n};
+ var key=n+'|'+L[n-1].date+'|'+L[n-1].price+'|'+L[0].date;if(GB40_HC[key])return GB40_HC[key];
+ var ds=L.map(function(x){return x.date;}),c=L.map(function(x){return +x.price;}),P=f7Prep(L),end=ds[n-1],bt0=gb40AddD(end,-183),cal0=gb40AddD(bt0,-200),pr=[];
+ var J={};ds.forEach(function(dd,k){J[dd]=k;});
+ P.ch.forEach(function(x){var i=x.i;if(x.s<cal0||i<60)return;var h=J[x.e]-i,y=c.slice(Math.max(0,i-249),i+1),fh=gb40HoltFc(y,h).f;pr.push({i:i,f:(fh/c[i]-1)*100,a:x.p,s:x.s,e:x.e});});
+ var hit=0,tot=0;
+ pr.forEach(function(q){if(q.s<bt0)return;var errs=pr.filter(function(p){return p.e<=q.s&&p.s>=gb40AddD(q.s,-182);}).map(function(p){return p.a-p.f;});if(errs.length<40)return;
+  var lo=q.f+nwQ(errs,.1),hi=q.f+nwQ(errs,.9);tot++;if(lo<=q.a&&q.a<=hi)hit++;});
+ var E=pr.filter(function(p){return p.s>=gb40AddD(end,-182);}).map(function(p){return p.a-p.f;});
+ var y=c.slice(Math.max(0,n-250)),H=gb40HoltFc(y,6),fp=(H.f/c[n-1]-1)*100,q10=E.length>=40?nwQ(E,.1):null,q90=E.length>=40?nwQ(E,.9):null;
+ var R={date:end,last:c[n-1],mid:gb40R10(H.f),midp:fp,lo:q10==null?null:gb40R10(c[n-1]*(1+(fp+q10)/100)),hi:q90==null?null:gb40R10(c[n-1]*(1+(fp+q90)/100)),
+  lop:q10==null?null:fp+q10,hip:q90==null?null:fp+q90,nerr:E.length,btN:tot,btHit:tot?hit/tot*100:null,alpha:H.a,beta:H.b};
+ return GB40_HC[key]=R;}
+function gb40HoltHtml(){try{var d=pvAsof(),V=nwV(d),pc=function(x){return (x>=0?'+':'')+x.toFixed(1)+'%';};
+ var h='<div id="gb40holt" style="border:2px solid #6a4fb3;border-radius:10px;padding:10px 12px;margin:12px 0;background:#faf8ff"><div style="font-size:17px;font-weight:800;color:#4b3591">📐 Holt Linear तरीका — अगले 7 दिन का दायरा (Google Sheet वाला)</div>'+
+  '<div style="font-size:12px;color:#444;margin:3px 0 6px">Holt linear (double exponential smoothing, मौसम का असर नहीं): पिछले 250 भाव-दिन पर सबसे कम 1-दिन गलती वाले α/β चुने जाते हैं, फिर 7 दिन (6 भाव-दिन) आगे का बीच अनुमान। दायरा = पिछले 6 महीने की असली 7-दिन गलतियों का 10%–90%। "जाँच" = पिछले 6 महीने में 7 दिन बाद का असली भाव कितनी बार इस दायरे में आया (सिर्फ़ उसी दिन तक का data लेकर)। अंदाज़ा है, गारंटी नहीं।</div>';
+ [['billet_raipur','Raipur billet'],['pdri_raipur','Raipur Sponge PDRI'],['billet_mandi','Mandi billet'],['kamdhenu','Kamdhenu basic (list − ₹6,000)']].forEach(function(t){
+  var L=saClean(V[t[0]],d),box='<div style="border:1px solid #d9d2ee;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff">';
+  if(!L.length){h+=box+'<b>'+t[1]+'</b>: <b style="color:#b02a1e">भाव नहीं मिला</b></div>';return;}
+  var H=gb40Holt(L),last=L[L.length-1];
+  h+=box+'<div style="font-size:15px"><b>'+t[1]+'</b> · '+dmy(last.date)+' '+fmt(last.price)+'</div>';
+  if(H.few!=null||H.lo==null){h+='<div style="color:#a33;font-size:13px">इतिहास कम — Holt दायरा नहीं बना</div></div>';return;}
+  h+='<div style="font-size:20px;margin:3px 0"><b>'+fmt(H.lo)+' – '+fmt(H.hi).replace('₹','')+'</b> <small style="font-size:12px">('+pc(H.lop)+' से '+pc(H.hip)+')</small></div>'+
+   '<div style="font-size:13px">बीच का अनुमान <b>'+fmt(H.mid)+'</b> ('+pc(H.midp)+')</div>'+
+   (H.btN?'<div style="font-size:12px;margin-top:2px">✔ जाँच, पिछले 6 महीने ('+H.btN+' दिन): दायरे में आया <b>'+Math.round(H.btHit)+'%</b></div>':'')+
+   '<div style="font-size:11px;color:#666">α / β = '+H.alpha+' / '+H.beta+' · गलतियों की गिनती '+H.nerr+'</div></div>';});
+ return h+'</div>';}catch(e){return '<div class="alert">Holt दायरा नहीं बना: '+SR.esc(String(e&&e.message||e))+'</div>';}}
+// ---- (b) Sheet score with Billet−Sponge spread ----
+function gb40PctRank(arr,x){if(!arr.length)return null;var lo=0,eq=0;arr.forEach(function(v){if(v<x)lo++;else if(v===x)eq++;});return (lo+0.5*eq)/arr.length*100;}
+function gb40WRule(acc,n){if(acc==null||n<30)return 0;return Math.max(0,Math.min(2,Math.floor(Math.max(0,acc-50)/10*2+0.5)/2));}
+var GB40_SC={};
+function gb40SheetScore(id,d){var V=nwV(d),L=saClean(V[id],d),n=L.length;if(n<81)return {few:n};
+ var key=id+'|'+n+'|'+L[n-1].date+'|'+L[n-1].price;if(GB40_SC[key])return GB40_SC[key];
+ var B=saClean(V.billet_raipur,d),S=saClean(V.pdri_raipur,d),sm={};S.forEach(function(x){sm[x.date]=x.price;});
+ var bs=B.filter(function(x){return sm[x.date]!=null;}).map(function(x){return {date:x.date,v:x.price-sm[x.date]};});
+ var c=L.map(function(x){return x.price;}),COMPS=['trend','sup','rsi','pos3','pos6','spread'],R=[];
+ for(var i=80;i<n;i++){var dd=L[i].date,s=null;try{s=SR.signal(L.slice(0,i+1),{});}catch(e){}if(!s||!s.ok)continue;
+  var raw={};(s.why||[]).forEach(function(w){if(w.key)raw[w.key]=w.raw;});
+  var nr={trend:raw.trend||0,sup:raw.sup||0,rsi:raw.rsi||0,pos3:raw.pos3||0,pos6:raw.pos6||0,spread:0},j=-1;
+  for(var q=0;q<bs.length;q++){if(bs[q].date<=dd)j=q;else break;}
+  var spp=null,spv=null;
+  if(j>=59&&bs[j].date===dd){var from=gb40AddD(dd,-730),hist=[];for(var k=0;k<=j;k++)if(bs[k].date>=from)hist.push(bs[k].v);spp=gb40PctRank(hist,bs[j].v);spv=bs[j].v;nr.spread=(50-spp)/50*8;}
+  R.push({i:i,date:dd,app:s.score,nr:nr,spp:spp,spv:spv,c15:i+15<n?(c[i+15]/c[i]-1)*100:null});}
+ if(!R.length)return {few:n};
+ var cnt={};COMPS.forEach(function(k){cnt[k]=[0,0];});var ptr=0;
+ R.forEach(function(r){while(ptr<R.length&&R[ptr].i+15<=r.i){var p=R[ptr];if(p.c15!=null&&p.c15!==0)COMPS.forEach(function(k){var v=p.nr[k];if(v){cnt[k][1]++;if((v>0)===(p.c15>0))cnt[k][0]++;}});ptr++;}
+  r.W={};COMPS.forEach(function(k){r.W[k]=gb40WRule(cnt[k][1]?cnt[k][0]/cnt[k][1]*100:null,cnt[k][1]);});
+  r.acc={};COMPS.forEach(function(k){r.acc[k]=[cnt[k][1]?cnt[k][0]/cnt[k][1]*100:null,cnt[k][1]];});
+  r.nw=Math.max(0,Math.min(100,Math.round(50+COMPS.reduce(function(a,k){return a+r.W[k]*r.nr[k];},0))));});
+ var z=R[R.length-1];return GB40_SC[key]={date:z.date,app:z.app,score:z.nw,nr:z.nr,W:z.W,acc:z.acc,spp:z.spp,spv:z.spv,n:R.length};}
+function gb40ScoreHtml(){try{var d=typeof pvAsof=='function'?pvAsof():fvAsof();
+ var NM={trend:'Trend (MA7/20/50, 20 दिन)',sup:'6 महीने Support से दूरी',rsi:'RSI(14)',pos3:'3 महीने range में जगह',pos6:'6 महीने range में जगह',spread:'Billet−Sponge spread (कम = तेज़ी का दबाव)'};
+ var h='<details open id="gb40score" style="margin:10px 0;border:2px solid #6a4fb3;border-radius:10px;padding:8px 10px;background:#faf8ff"><summary style="font-size:16px;font-weight:800;color:#4b3591">📊 Sheet वाला score — Billet−Sponge spread के वज़न के साथ</summary>'+
+  '<div style="font-size:12px;color:#444;margin:4px 0">Google Sheet (tab "1 Score Backtest") का data-tested score: 50 + हर हिस्से × उसका वज़न। वज़न हर दिन सिर्फ़ उस दिन तक के data से: 15 दिन बाद की दिशा 50% सही = ×0, 60% = ×1, 70%+ = ×2, 30 से कम मौके = 0। ऊपर वाला 🔔 Score Alert (उतार-चढ़ाव) और app का पुराना score नहीं बदले।</div>';
+ var SP=null;
+ [['billet_raipur','Raipur Billet'],['kamdhenu','Kamdhenu basic']].forEach(function(t){var X=gb40SheetScore(t[0],d);
+  if(X.few!=null){h+='<div style="font-size:13px;color:#a33">'+t[1]+': इतिहास कम ('+X.few+' दिन)</div>';return;}
+  if(X.spv!=null)SP=X;
+  var band=X.score<33?'कम':X.score<=66?'मध्यम':'ज़्यादा',contrib=X.W.spread*X.nr.spread;
+  h+='<div style="border:1px solid #d9d2ee;border-radius:8px;padding:6px 8px;margin:6px 0;background:#fff"><div style="font-size:15px"><b>'+t[1]+'</b> <small>('+dmy(X.date)+')</small> · Sheet score <b style="font-size:20px">'+X.score+'</b> ('+band+') · app का पुराना score '+X.app+'</div>'+
+   '<div style="font-size:13px;margin-top:2px">Billet−Sponge spread का योगदान: <b>'+(contrib>=0?'+':'−')+Math.abs(Math.round(contrib*100)/100)+'</b> (मान '+(Math.round(X.nr.spread*100)/100)+' × वज़न '+X.W.spread+')</div>'+
+   '<table class="fvt" style="font-size:12px;margin-top:4px"><tr><th>हिस्सा</th><th>मान</th><th>वज़न</th><th>योगदान</th><th>15 दिन दिशा सही %</th></tr>';
+  ['trend','sup','rsi','pos3','pos6','spread'].forEach(function(k){var a=X.acc[k];h+='<tr'+(k=='spread'?' style="font-weight:700;background:#f1ecfb"':'')+'><td>'+NM[k]+'</td><td>'+(Math.round(X.nr[k]*100)/100)+'</td><td>'+X.W[k]+'</td><td>'+(Math.round(X.W[k]*X.nr[k]*100)/100)+'</td><td>'+(a[0]==null?'—':Math.round(a[0])+'% (n '+a[1]+')')+'</td></tr>';});
+  h+='</table></div>';});
+ if(SP)h+='<div style="font-size:12px;color:#333">Billet−Sponge spread ('+dmy(SP.date)+' तक): <b>'+fmt(Math.round(SP.spv))+'</b> · पिछले 2 साल में percentile <b>'+(Math.round(SP.spp*10)/10)+'%</b> (percentile कम = spread कम = billet/TMT पर तेज़ी का दबाव)</div>';
+ return h+'<div style="font-size:11px;color:#666;margin-top:3px">⚠ Sheet की जाँच में ≥65/≤35 वाले अलग मौके बहुत कम थे — सबूत कमज़ोर है। गणित का अंदाज़ा, फ़ैसला अपनी समझ से।</div></details>';
+ }catch(e){return '<div class="alert">Sheet score नहीं बना: '+SR.esc(String(e&&e.message||e))+'</div>';}}
+(function(){if(typeof nwF7=='function'){var o7=nwF7;nwF7=function(){return o7()+gb40HoltHtml();};}
+ if(typeof khBuild=='function'){var ok=khBuild;khBuild=function(){var h=ok();try{var box=khScoreBox(),i=h.indexOf(box);if(box&&i>=0)return h.slice(0,i+box.length)+gb40ScoreHtml()+h.slice(i+box.length);}catch(e){}return h+gb40ScoreHtml();};}})();
+// ===GB40-UI-END===
 
 WAN=waMerge();
 var fd=document.getElementById('fd'),fp=document.getElementById('fp'),fh=document.getElementById('fh'),fl=document.getElementById('fl'),editnote=document.getElementById('editnote');
