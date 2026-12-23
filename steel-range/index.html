@@ -307,7 +307,7 @@ function parseMessage(msg){var out=[],lines=String(msg.text||'').replace(/\r/g,'
 var MON={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
 var SUMPROD=[[/RE-?\s*ROLLING\s*SCRAP/,'scrap_rerolling'],[/SPONGE|DRI/,'pdri'],[/PIG\s*IRON/,'pig_iron'],[/WIRE\s*ROD/,'wire_rod'],[/CHANNEL|BEAM|ANGLE|JOIST|STRUCTURE/,'structure'],
  [/TMT|REBAR/,'tmt'],[/BILLET/,'billet'],[/INGOT/,'ingot'],[/FERRO\s*-?\s*SILICON|FE-?SI\b/,'fesi'],[/SILICO|SI-?MN/,'siman'],[/PELL?ET/,'pellet'],[/IRON\s*ORE|ORE/,'ore'],
- [/NON[-\s]*COKING\s*COAL/,'coal'],[/MET\.?\s*COKE/,'met_coke'],[/(?<!NON[-\s])COKING\s*COAL/,'coking_coal'],[/COAL/,'coal'],[/\bCOKE\b/,'met_coke'],[/HMS/,'scrap_hms'],[/MELTING|SHRED/,'scrap_melting'],[/SCRAP/,'scrap'],[/DOLOMITE/,'dolomite'],[/HR\s*COIL|HRC/,'hr_coil'],[/ALUMIN/,'aluminium']];
+ [/NON[-\s]*COKING\s*COAL/,'coal'],[/MET\.?\s*COKE/,'met_coke'],[/(?<!NON[-\s])COKING\s*COAL/,'coking_coal'],[/COAL/,'coal'],[/\bCOKE\b/,'met_coke'],[/HMS/,'scrap_hms'],[/MELTING|SHRED/,'scrap_melting'],[/SCRAP/,'scrap'],[/DOLOMITE/,'dolomite'],[/HR\s*COIL|HRC/,'hr_coil'],[/CRCA\s*COIL|CR\s*COIL|\bCRC\b/,'cr_coil'],[/\bGP\s*COIL|PPGI/,'gp_coil'],[/ALUMIN/,'aluminium']];
 function sumProd(u){for(var i=0;i<SUMPROD.length;i++)if(SUMPROD[i][0].test(u))return SUMPROD[i][1];return null;}
 function specGrade(c,name,spec){var S=(name+' '+spec).toUpperCase(),g=null,fe=S.match(/FE\s*M?\s*(\d{2})(?:\.\d)?\s*%?|(\d{2})\s*%\s*FE/);
  if(c=='pdri'&&/CDRI/.test(S))c='cdri';
